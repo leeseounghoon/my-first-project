@@ -46,6 +46,33 @@
   .pop div { margin-top: .4rem; font-size: .82rem; line-height: 1.45; }
   .pop .sub2 { color: var(--mute); }
   .pop .deal { display: flex; justify-content: space-between; padding: .25rem 0; border-top: 1px solid #f0f1f5; margin-top: 0; }
+  #ft { display: none; }
+  @media (max-width: 700px) {
+    #ft { display: block; width: 100%; padding: .7rem; margin-bottom: .7rem; border: 1px solid var(--line); border-radius: 12px; background: #fff; font: inherit; font-weight: 600; color: var(--navy); box-shadow: 0 1px 6px #1c27400d; }
+    .filters:not(.open) { display: none; }
+    header { padding: 1.2rem 1rem 1rem; }
+    h1 { font-size: 1.35rem; }
+    main { padding: 1rem .75rem 2rem; }
+    .filters { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; padding: .9rem; }
+    .filters input, .filters select { width: 100%; }
+    .filters label:nth-child(6), .filters label:nth-child(7) { font-size: .68rem; }
+    #map { height: 62vh; min-height: 380px; }
+    .pop { width: min(300px, 80vw); }
+    thead { display: none; }
+    .wrap { overflow: visible; background: none; border: 0; box-shadow: none; }
+    table, tbody { display: block; }
+    tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .7rem; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: .8rem .9rem; margin-bottom: .6rem; box-shadow: 0 1px 6px #1c27400d; }
+    td { padding: 0; border: 0; white-space: normal; }
+    td:nth-child(1) { flex-basis: 100%; font-size: .95rem; }
+    td:nth-child(3) { font-size: 1.05rem; }
+    td:nth-child(5) { flex-basis: 100%; color: var(--mute); font-size: .8rem; }
+    td:nth-child(6)::before { content: "운정중앙역 "; color: var(--mute); font-weight: 400; font-size: .78rem; }
+    td:nth-child(7)::before { content: "차량 "; color: var(--mute); font-size: .78rem; }
+    td:nth-child(8)::before { content: "도보 "; color: var(--mute); font-size: .78rem; }
+    td:nth-child(9) { color: var(--mute); font-size: .78rem; margin-left: auto; }
+    td:nth-child(10) { flex-basis: 100%; min-width: 0; }
+    td.n { text-align: left; }
+  }
 </style>
 <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=d089206852c6f72c3f2a8976b8574a6c&autoload=false"></script>
 </head>
@@ -55,7 +82,8 @@
   <div class="sub" id="sub">불러오는 중…</div>
 </header>
 <main>
-  <div class="filters">
+  <button id="ft" type="button">필터 열기 ▾</button>
+  <div class="filters" id="filters">
     <label>거래<select id="deal"><option>매매</option><option>전세</option><option>월세</option><option value="">전체</option></select></label>
     <label>가격 최대(억)<input id="maxPrice" type="number" step="0.5" min="0" placeholder="예: 5"></label>
     <label>평수 최소<input id="minPy" type="number" min="0" placeholder="예: 20"></label>
@@ -76,6 +104,7 @@
 </main>
 <script>
 const $ = id => document.getElementById(id);
+$("ft").onclick = () => { const o = $("filters").classList.toggle("open"); $("ft").textContent = o ? "필터 접기 ▴" : "필터 열기 ▾"; };
 const won = m => { const e = Math.floor(m / 10000), r = m % 10000; return (e ? e + "억 " : "") + (r ? r.toLocaleString() : e ? "" : "0"); };
 const priceText = d => d.deal === "월세" ? `${won(d.price)} / 월 ${d.rent.toLocaleString()}` : won(d.price);
 const dist = d => d.roadM ?? d.straightM;
