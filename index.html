@@ -17,7 +17,7 @@
   .filters label { display: flex; flex-direction: column; font-size: .72rem; font-weight: 600; color: var(--mute); gap: .3rem; letter-spacing: .01em; }
   .filters input, .filters select { padding: .5rem .6rem; width: 8rem; border: 1px solid #d5d9e2; border-radius: 8px; font: inherit; font-size: .88rem; color: var(--ink); background: #fff; }
   .filters input:focus, .filters select:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px #b08a4a2e; }
-  #map { height: 580px; border-radius: 14px; border: 1px solid var(--line); box-shadow: 0 2px 10px #1c274012; margin-bottom: 1rem; overflow: hidden; }
+  #map { height: 620px; border-radius: 14px; border: 1px solid var(--line); box-shadow: 0 2px 10px #1c274012; margin-bottom: 1rem; overflow: hidden; }
   .count { margin: 1.2rem .2rem .6rem; font-size: .95rem; font-weight: 600; color: var(--navy); }
   .wrap { overflow-x: auto; background: #fff; border-radius: 14px; border: 1px solid var(--line); box-shadow: 0 2px 10px #1c274012; }
   table { border-collapse: collapse; width: 100%; font-size: .88rem; }
@@ -40,10 +40,17 @@
   .pin::after { content: ""; position: absolute; left: 50%; bottom: -5px; margin-left: -5px; border: 5px solid transparent; border-bottom: 0; border-top-color: var(--navy); }
   .pin.st { background: var(--gold); font-size: 12px; padding: 3px 10px; }
   .pin.st::after { border-top-color: var(--gold); }
-  .pop { background: #fff; padding: 1rem 1.1rem; border-radius: 14px; box-shadow: 0 8px 28px #1c274040; width: 300px; white-space: normal; border-top: 3px solid var(--gold); color: var(--ink); }
+  .pop { background: #fff; padding: 1rem 1.1rem; border-radius: 14px; box-shadow: 0 8px 28px #1c274040; width: 300px; max-height: 480px; overflow-y: auto; white-space: normal; border-top: 3px solid var(--gold); color: var(--ink); }
   .pop b { font-size: 1rem; color: var(--navy); }
   .pop .x { float: right; cursor: pointer; border: 0; background: none; font-size: 1.2rem; color: var(--mute); line-height: 1; }
   .pop div { margin-top: .4rem; font-size: .82rem; line-height: 1.45; }
+  .pop .way b { color: var(--navy); }
+  .pop .tr { margin-top: .6rem; padding-top: .55rem; border-top: 1px solid #f0f1f5; }
+  .pop .tr div { margin-top: 0; }
+  .pop .trv { display: flex; align-items: baseline; gap: .6rem; margin: .1rem 0; }
+  .pop .big { font-size: 1.5rem; font-weight: 800; color: var(--navy); letter-spacing: -.02em; }
+  .pop .big small { font-size: .8rem; font-weight: 600; margin-left: .1rem; }
+  .pop .note { color: #8a91a3; font-size: .7rem; margin-top: .1rem; }
   .pop .sub2 { color: var(--mute); }
   .pop .deal { display: flex; justify-content: space-between; padding: .25rem 0; border-top: 1px solid #f0f1f5; margin-top: 0; }
   #ft { display: none; }
@@ -57,7 +64,7 @@
     .filters input, .filters select { width: 100%; }
     .filters label:nth-child(6), .filters label:nth-child(7) { font-size: .68rem; }
     #map { height: 62vh; min-height: 380px; }
-    .pop { width: min(300px, 80vw); }
+    .pop { width: min(300px, 80vw); max-height: calc(62vh - 120px); }
     thead { display: none; }
     .wrap { overflow: visible; background: none; border: 0; box-shadow: none; }
     table, tbody { display: block; }
@@ -121,19 +128,31 @@ function initMap() {
 }
 
 let trend = {};
-// 단지의 월별 평균 평당 매매가(만원) 꺾은선. 값은 모두 숫자라 innerHTML이어도 안전
+// 단지의 월별 평균 평당 매매가(만원). 상승=빨강, 하락=파랑(한국 관례). svg 안 값은 모두 숫자·월 문자열
 function trendBox(key) {
   const t = trend[key]; if (!t || t.length < 2) return null;
-  const mi = ym => +ym.slice(0, 4) * 12 + +ym.slice(5, 7);
-  const W = 260, H = 70, P = 6, x0 = mi(t[0][0]), span = Math.max(mi(t.at(-1)[0]) - x0, 1);
-  const vs = t.map(r => r[1]), lo = Math.min(...vs), rng = Math.max(Math.max(...vs) - lo, 1);
-  const pts = t.map(r => [P + (mi(r[0]) - x0) / span * (W - 2 * P), H - P - (r[1] - lo) / rng * (H - 2 * P)].map(n => n.toFixed(1)));
-  const chg = ((vs.at(-1) / vs[0] - 1) * 100).toFixed(1), n = t.reduce((a, r) => a + r[2], 0);
-  const box = document.createElement("div");
-  box.textContent = `평당 매매가 ${t[0][0]} → ${t.at(-1)[0]}: ${vs[0].toLocaleString()} → ${vs.at(-1).toLocaleString()}만원 (${chg > 0 ? "+" : ""}${chg}%, 거래 ${n}건)`;
-  const svg = document.createElement("div");
-  svg.innerHTML = `<svg width="${W}" height="${H}"><polyline fill="none" stroke="#1c2740" stroke-width="2.2" stroke-linejoin="round" points="${pts.map(p => p.join(",")).join(" ")}"/>${pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="#b08a4a"/>`).join("")}</svg>`;
-  box.append(svg);
+  const mi = ym => +ym.slice(0, 4) * 12 + +ym.slice(5, 7), fmt = n => Math.round(n).toLocaleString();
+  const W = 268, H = 104, L = 40, R = 12, T = 16, B = 22, x0 = mi(t[0][0]), span = Math.max(mi(t.at(-1)[0]) - x0, 1);
+  const vs = t.map(r => r[1]); let lo = Math.min(...vs), hi = Math.max(...vs);
+  const pad = Math.max((hi - lo) * .25, hi * .02); lo -= pad; hi += pad;
+  const X = ym => L + (mi(ym) - x0) / span * (W - L - R), Y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  const first = vs[0], last = vs.at(-1), chg = (last / first - 1) * 100, up = chg >= 0, col = up ? "#e03131" : "#1971c2";
+  const mm = ym => ym.slice(2, 4) + "." + ym.slice(5);
+  const pts = t.map(r => [X(r[0]), Y(r[1])]);
+  const line = pts.map(p => p.map(n => n.toFixed(1)).join(",")).join(" ");
+  const area = `${pts[0][0].toFixed(1)},${H - B} ${line} ${pts.at(-1)[0].toFixed(1)},${H - B}`;
+  const grid = [0, .5, 1].map(k => { const v = lo + (hi - lo) * k, y = Y(v).toFixed(1);
+    return `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="#e8eaf0" /><text x="${L - 5}" y="${(+y + 3).toFixed(1)}" text-anchor="end" font-size="9" fill="#8a91a3">${fmt(v)}</text>`; }).join("");
+  const xl = [0, t.length - 1].map(i => `<text x="${pts[i][0].toFixed(1)}" y="${H - 6}" text-anchor="${i ? "end" : "start"}" font-size="9" fill="#8a91a3">${mm(t[i][0])}</text>`).join("");
+  const dots = t.map((r, i) => `<circle cx="${pts[i][0].toFixed(1)}" cy="${pts[i][1].toFixed(1)}" r="3.5" fill="${r[2] >= 3 ? col : "#fff"}" stroke="${col}" stroke-width="2"><title>${r[0]}: ${fmt(r[1])}만원 (${r[2]}건)</title></circle>`).join("");
+  const lab = (i, anchor) => `<text x="${pts[i][0].toFixed(1)}" y="${(pts[i][1] - 8).toFixed(1)}" text-anchor="${anchor}" font-size="10" font-weight="700" fill="${col}">${fmt(t[i][1])}</text>`;
+  const n = t.reduce((a, r) => a + r[2], 0), box = document.createElement("div");
+  const diff = last - first;
+  box.innerHTML = `<div class="tr"><div class="sub2">평당 매매가 (월 평균)</div>
+    <div class="trv"><span class="big">${fmt(last)}<small>만원</small></span><span style="color:${col};font-weight:800">${up ? "▲" : "▼"} ${Math.abs(chg).toFixed(1)}%</span></div>
+    <div class="sub2">${mm(t[0][0])} ${fmt(first)}만원 대비 <b style="color:${col}">${diff >= 0 ? "+" : "−"}${fmt(Math.abs(diff))}만원</b></div></div>
+    <svg width="${W}" height="${H}" style="display:block;margin-top:.2rem">${grid}<polygon points="${area}" fill="${col}" opacity=".1"/><polyline fill="none" stroke="${col}" stroke-width="2.2" stroke-linejoin="round" points="${line}"/>${dots}${lab(0, "start")}${lab(t.length - 1, "end")}${xl}</svg>
+    <div class="note">최근 거래 ${n}건 기준 · 속 빈 점은 월 거래 3건 미만</div>`;
   return box;
 }
 
@@ -149,21 +168,24 @@ function drawMap(list) {
     const box = document.createElement("div"); box.className = "pop";
     const add = (text, bold) => { const e = document.createElement(bold ? "b" : "div"); e.textContent = text; box.append(e); };
     add(`${f.name} (${f.dong})`, true);
-    add(`${f.station} ${f.stationM}m · 운정중앙역 차량 ${f.carMin}분 · 도보 약 ${f.walkMin}분`);
+    add(`가까운 역  ${f.station} · ${f.stationM}m`);
     box.lastChild.className = "sub2";
+    const way = document.createElement("div"); way.className = "way";
+    way.innerHTML = `운정중앙역까지 <b>차량 ${f.carMin}분</b> · <b>도보 약 ${f.walkMin}분</b>`;
+    box.append(way);
     const tb = trendBox(`${f.dong} ${f.jibun}`); if (tb) box.append(tb);
-    [...ds].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4).forEach(d =>
+    [...ds].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3).forEach(d =>
       { const r = document.createElement("div"); r.className = "deal"; const l = document.createElement("span"), v = document.createElement("span");
         l.textContent = `${d.date.slice(5)} · ${d.pyeong}평 · ${d.floor}층`; v.textContent = `${d.deal} ${priceText(d)}`; v.style.fontWeight = 700;
         r.append(l, v); box.append(r); });
-    if (ds.length > 4) add(`외 ${ds.length - 4}건`);
+    if (ds.length > 3) add(`외 ${ds.length - 3}건`);
     const q = encodeURIComponent(`${f.name} 파주`), links = document.createElement("div");
     links.innerHTML = `<a target="_blank" rel="noopener" href="https://map.kakao.com/?q=${q}">카카오맵</a><a target="_blank" rel="noopener" href="https://new.land.naver.com/search?sk=${q}">네이버부동산</a><a target="_blank" rel="noopener" href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent(f.name + " 파주 내부")}">구글 사진</a>`;
     box.append(links);
     const x = document.createElement("button"); x.className = "x"; x.textContent = "×"; x.onclick = () => popup.setMap(null);
     box.prepend(x);
     const pin = document.createElement("div"); pin.className = "pin"; pin.textContent = pinText(best);
-    pin.onclick = () => { popup.setContent(box); popup.setPosition(new kakao.maps.LatLng(f.lat, f.lng)); popup.setMap(map); map.setCenter(new kakao.maps.LatLng(f.lat, f.lng)); const pr = map.getProjection(), c = pr.containerPointFromCoords(map.getCenter()); map.setCenter(pr.coordsFromContainerPoint(new kakao.maps.Point(c.x, c.y - 170))); };
+    pin.onclick = () => { popup.setContent(box); popup.setPosition(new kakao.maps.LatLng(f.lat, f.lng)); popup.setMap(map); map.setCenter(new kakao.maps.LatLng(f.lat, f.lng)); const pr = map.getProjection(), c = pr.containerPointFromCoords(map.getCenter()); map.setCenter(pr.coordsFromContainerPoint(new kakao.maps.Point(c.x, c.y - Math.round($("map").clientHeight * .38)))); };
     const o = overlay(f.lat, f.lng, pin, 1); o.setMap(map); overlays.push(o);
   });
   if (!fitted && list.length) {
