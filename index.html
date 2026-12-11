@@ -3,45 +3,190 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>할 일 목록</title>
+<title>운정 집값 한눈에</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
-  body { font-family: system-ui, sans-serif; max-width: 420px; margin: 3rem auto; padding: 0 1rem; }
-  form { display: flex; gap: .5rem; }
-  input[type=text] { flex: 1; padding: .5rem; }
-  li { display: flex; align-items: center; gap: .5rem; padding: .4rem 0; }
-  li.done span { text-decoration: line-through; color: #888; }
-  li span { flex: 1; }
-  ul { list-style: none; padding: 0; }
+  :root { --navy: #1c2740; --gold: #b08a4a; --ink: #1d2433; --mute: #6b7385; --line: #e6e8ee; --bg: #f5f4f1; }
+  * { box-sizing: border-box; }
+  body { font-family: "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", system-ui, sans-serif; margin: 0; background: var(--bg); color: var(--ink); -webkit-font-smoothing: antialiased; }
+  header { background: var(--navy); color: #fff; padding: 2rem max(1rem, calc((100% - 1120px) / 2)) 1.6rem; border-bottom: 3px solid var(--gold); }
+  main { max-width: 1120px; margin: 0 auto; padding: 1.4rem 1rem 3rem; }
+  h1 { margin: 0 0 .35rem; font-size: 1.7rem; font-weight: 700; letter-spacing: -.02em; }
+  .sub { color: #aab3c8; font-size: .85rem; }
+  .filters { display: flex; flex-wrap: wrap; gap: .8rem 1rem; background: #fff; padding: 1.1rem 1.2rem; border-radius: 14px; border: 1px solid var(--line); box-shadow: 0 2px 10px #1c274012; margin-bottom: 1rem; }
+  .filters label { display: flex; flex-direction: column; font-size: .72rem; font-weight: 600; color: var(--mute); gap: .3rem; letter-spacing: .01em; }
+  .filters input, .filters select { padding: .5rem .6rem; width: 8rem; border: 1px solid #d5d9e2; border-radius: 8px; font: inherit; font-size: .88rem; color: var(--ink); background: #fff; }
+  .filters input:focus, .filters select:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px #b08a4a2e; }
+  #map { height: 580px; border-radius: 14px; border: 1px solid var(--line); box-shadow: 0 2px 10px #1c274012; margin-bottom: 1rem; overflow: hidden; }
+  .count { margin: 1.2rem .2rem .6rem; font-size: .95rem; font-weight: 600; color: var(--navy); }
+  .wrap { overflow-x: auto; background: #fff; border-radius: 14px; border: 1px solid var(--line); box-shadow: 0 2px 10px #1c274012; }
+  table { border-collapse: collapse; width: 100%; font-size: .88rem; }
+  th, td { padding: .7rem .55rem; text-align: left; border-bottom: 1px solid #eff0f4; white-space: nowrap; }
+  td:last-child { white-space: normal; min-width: 9.5rem; line-height: 1.7; }
+  tbody tr:hover { background: #faf8f3; }
+  tbody tr:last-child td { border-bottom: 0; }
+  th { position: sticky; top: 0; background: #fbfbfc; font-size: .72rem; font-weight: 600; color: var(--mute); letter-spacing: .02em; border-bottom: 1px solid var(--line); }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  td.n, th:nth-child(n+6):nth-child(-n+8) { text-align: right; }
+  .price { font-weight: 700; color: var(--navy); font-variant-numeric: tabular-nums; }
+  .tag { font-size: .7rem; font-weight: 600; padding: .15rem .55rem; border-radius: 99px; background: #e9ecf4; color: var(--navy); }
+  .tag.t-전세 { background: #e3f1ef; color: #1b6b62; }
+  .tag.t-월세 { background: #f6ecd9; color: #8a6420; }
+  .near { color: #1b7a4b; font-weight: 700; }
+  .est { color: #9aa1b2; font-size: .7rem; font-weight: 400; }
+  a { color: var(--navy); text-decoration: none; margin-right: .7rem; font-weight: 500; border-bottom: 1px solid #b08a4a66; }
+  a:hover { color: var(--gold); }
+  .pin { display: inline-block; cursor: pointer; position: relative; background: var(--navy); color: #fff; border-radius: 8px; padding: 2px 8px; font-size: 11px; font-weight: 700; white-space: nowrap; box-shadow: 0 2px 6px #1c27404d; border: 1px solid #ffffff55; }
+  .pin::after { content: ""; position: absolute; left: 50%; bottom: -5px; margin-left: -5px; border: 5px solid transparent; border-bottom: 0; border-top-color: var(--navy); }
+  .pin.st { background: var(--gold); font-size: 12px; padding: 3px 10px; }
+  .pin.st::after { border-top-color: var(--gold); }
+  .pop { background: #fff; padding: 1rem 1.1rem; border-radius: 14px; box-shadow: 0 8px 28px #1c274040; width: 300px; white-space: normal; border-top: 3px solid var(--gold); color: var(--ink); }
+  .pop b { font-size: 1rem; color: var(--navy); }
+  .pop .x { float: right; cursor: pointer; border: 0; background: none; font-size: 1.2rem; color: var(--mute); line-height: 1; }
+  .pop div { margin-top: .4rem; font-size: .82rem; line-height: 1.45; }
+  .pop .sub2 { color: var(--mute); }
+  .pop .deal { display: flex; justify-content: space-between; padding: .25rem 0; border-top: 1px solid #f0f1f5; margin-top: 0; }
 </style>
+<script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=d089206852c6f72c3f2a8976b8574a6c&autoload=false"></script>
 </head>
 <body>
-<h1>할 일 목록</h1>
-<form id="f"><input id="t" type="text" placeholder="할 일 입력" required aria-label="할 일"><button>추가</button></form>
-<ul id="l"></ul>
+<header>
+  <h1>운정 집값 한눈에</h1>
+  <div class="sub" id="sub">불러오는 중…</div>
+</header>
+<main>
+  <div class="filters">
+    <label>거래<select id="deal"><option>매매</option><option>전세</option><option>월세</option><option value="">전체</option></select></label>
+    <label>가격 최대(억)<input id="maxPrice" type="number" step="0.5" min="0" placeholder="예: 5"></label>
+    <label>평수 최소<input id="minPy" type="number" min="0" placeholder="예: 20"></label>
+    <label>평수 최대<input id="maxPy" type="number" min="0" placeholder="예: 40"></label>
+    <label>운정중앙역까지 차량(분) 이내<input id="maxCar" type="number" min="0" placeholder="예: 10"></label>
+    <label>운정중앙역까지 도보(분) 이내<input id="maxWalk" type="number" min="0" placeholder="예: 20"></label>
+    <label>정렬<select id="sort">
+      <option value="dist">거리 가까운 순</option><option value="priceAsc">가격 낮은 순</option>
+      <option value="priceDesc">가격 높은 순</option><option value="pyDesc">평수 큰 순</option><option value="date">최근 거래 순</option></select></label>
+  </div>
+  <div id="map"></div>
+  <div class="count" id="count"></div>
+  <div class="wrap"><table>
+    <thead><tr><th>단지</th><th>거래</th><th>가격</th><th class="n">평수</th><th>가까운 역</th>
+      <th class="n">운정중앙역까지</th><th class="n">차량</th><th class="n">도보<span class="est"> 추정</span></th><th>거래일</th><th>사진·매물</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table></div>
+</main>
 <script>
-  // shortcut: localStorage only (per-browser), upgrade to a backend if sync across devices is needed
-  let todos = JSON.parse(localStorage.getItem("todos") || "[]");
-  const l = document.getElementById("l");
-  const save = () => { localStorage.setItem("todos", JSON.stringify(todos)); render(); };
-  function render() {
-    l.innerHTML = "";
-    todos.forEach((x, i) => {
-      const li = document.createElement("li");
-      li.className = x.done ? "done" : "";
-      const cb = Object.assign(document.createElement("input"), { type: "checkbox", checked: x.done });
-      cb.onchange = () => { x.done = cb.checked; save(); };
-      const s = document.createElement("span"); s.textContent = x.text; // textContent: no XSS
-      const b = document.createElement("button"); b.textContent = "삭제";
-      b.onclick = () => { todos.splice(i, 1); save(); };
-      li.append(cb, s, b); l.append(li);
-    });
+const $ = id => document.getElementById(id);
+const won = m => { const e = Math.floor(m / 10000), r = m % 10000; return (e ? e + "억 " : "") + (r ? r.toLocaleString() : e ? "" : "0"); };
+const priceText = d => d.deal === "월세" ? `${won(d.price)} / 월 ${d.rent.toLocaleString()}` : won(d.price);
+const dist = d => d.roadM ?? d.straightM;
+let all = [];
+
+const STATION_POS = [37.716126583531, 126.72814460393];
+let map, popup, overlays = [], fitted = false;
+const overlay = (lat, lng, el, z) => new kakao.maps.CustomOverlay({ position: new kakao.maps.LatLng(lat, lng), content: el, xAnchor: .5, yAnchor: 1, zIndex: z, clickable: true });
+function initMap() {
+  map = new kakao.maps.Map($("map"), { center: new kakao.maps.LatLng(...STATION_POS), level: 6 });
+  const st = document.createElement("div"); st.className = "pin st"; st.textContent = "운정중앙역";
+  overlay(...STATION_POS, st, 10).setMap(map);
+  popup = new kakao.maps.CustomOverlay({ xAnchor: .5, yAnchor: 1.12, zIndex: 20, clickable: true });
+}
+
+let trend = {};
+// 단지의 월별 평균 평당 매매가(만원) 꺾은선. 값은 모두 숫자라 innerHTML이어도 안전
+function trendBox(key) {
+  const t = trend[key]; if (!t || t.length < 2) return null;
+  const mi = ym => +ym.slice(0, 4) * 12 + +ym.slice(5, 7);
+  const W = 260, H = 70, P = 6, x0 = mi(t[0][0]), span = Math.max(mi(t.at(-1)[0]) - x0, 1);
+  const vs = t.map(r => r[1]), lo = Math.min(...vs), rng = Math.max(Math.max(...vs) - lo, 1);
+  const pts = t.map(r => [P + (mi(r[0]) - x0) / span * (W - 2 * P), H - P - (r[1] - lo) / rng * (H - 2 * P)].map(n => n.toFixed(1)));
+  const chg = ((vs.at(-1) / vs[0] - 1) * 100).toFixed(1), n = t.reduce((a, r) => a + r[2], 0);
+  const box = document.createElement("div");
+  box.textContent = `평당 매매가 ${t[0][0]} → ${t.at(-1)[0]}: ${vs[0].toLocaleString()} → ${vs.at(-1).toLocaleString()}만원 (${chg > 0 ? "+" : ""}${chg}%, 거래 ${n}건)`;
+  const svg = document.createElement("div");
+  svg.innerHTML = `<svg width="${W}" height="${H}"><polyline fill="none" stroke="#1c2740" stroke-width="2.2" stroke-linejoin="round" points="${pts.map(p => p.join(",")).join(" ")}"/>${pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="#b08a4a"/>`).join("")}</svg>`;
+  box.append(svg);
+  return box;
+}
+
+const pinText = d => d.deal === "월세" ? `${d.price}/${d.rent}` : (d.price / 10000).toFixed(1) + "억";
+
+// 같은 단지(좌표)의 거래를 한 핀으로 묶고, 핀에는 필터된 거래 중 최저가를 표시
+function drawMap(list) {
+  overlays.forEach(o => o.setMap(null)); overlays = []; popup.setMap(null);
+  const groups = new Map();
+  list.forEach(d => { const k = d.lat + "," + d.lng; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(d); });
+  groups.forEach(ds => {
+    const f = ds[0], best = ds.reduce((a, b) => b.price < a.price ? b : a);
+    const box = document.createElement("div"); box.className = "pop";
+    const add = (text, bold) => { const e = document.createElement(bold ? "b" : "div"); e.textContent = text; box.append(e); };
+    add(`${f.name} (${f.dong})`, true);
+    add(`${f.station} ${f.stationM}m · 운정중앙역 차량 ${f.carMin}분 · 도보 약 ${f.walkMin}분`);
+    box.lastChild.className = "sub2";
+    const tb = trendBox(`${f.dong} ${f.jibun}`); if (tb) box.append(tb);
+    [...ds].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4).forEach(d =>
+      { const r = document.createElement("div"); r.className = "deal"; const l = document.createElement("span"), v = document.createElement("span");
+        l.textContent = `${d.date.slice(5)} · ${d.pyeong}평 · ${d.floor}층`; v.textContent = `${d.deal} ${priceText(d)}`; v.style.fontWeight = 700;
+        r.append(l, v); box.append(r); });
+    if (ds.length > 4) add(`외 ${ds.length - 4}건`);
+    const q = encodeURIComponent(`${f.name} 파주`), links = document.createElement("div");
+    links.innerHTML = `<a target="_blank" rel="noopener" href="https://map.kakao.com/?q=${q}">카카오맵</a><a target="_blank" rel="noopener" href="https://new.land.naver.com/search?sk=${q}">네이버부동산</a><a target="_blank" rel="noopener" href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent(f.name + " 파주 내부")}">구글 사진</a>`;
+    box.append(links);
+    const x = document.createElement("button"); x.className = "x"; x.textContent = "×"; x.onclick = () => popup.setMap(null);
+    box.prepend(x);
+    const pin = document.createElement("div"); pin.className = "pin"; pin.textContent = pinText(best);
+    pin.onclick = () => { popup.setContent(box); popup.setPosition(new kakao.maps.LatLng(f.lat, f.lng)); popup.setMap(map); map.setCenter(new kakao.maps.LatLng(f.lat, f.lng)); const pr = map.getProjection(), c = pr.containerPointFromCoords(map.getCenter()); map.setCenter(pr.coordsFromContainerPoint(new kakao.maps.Point(c.x, c.y - 170))); };
+    const o = overlay(f.lat, f.lng, pin, 1); o.setMap(map); overlays.push(o);
+  });
+  if (!fitted && list.length) {
+    const bd = new kakao.maps.LatLngBounds();
+    list.forEach(d => bd.extend(new kakao.maps.LatLng(d.lat, d.lng)));
+    map.setBounds(bd); fitted = true;
   }
-  document.getElementById("f").onsubmit = e => {
-    e.preventDefault();
-    const t = document.getElementById("t");
-    todos.push({ text: t.value.trim(), done: false }); t.value = ""; save();
-  };
-  render();
+}
+
+function apply() {
+  const v = id => $(id).value;
+  const deal = v("deal");
+  const maxP = v("maxPrice") && v("maxPrice") * 10000, minPy = v("minPy"), maxPy = v("maxPy");
+  const maxCar = v("maxCar"), maxWalk = v("maxWalk");
+  const list = all.filter(d =>
+    (!deal || d.deal === deal) &&
+    (!maxP || d.price <= maxP) && (!minPy || d.pyeong >= minPy) && (!maxPy || d.pyeong <= maxPy) &&
+    (!maxCar || d.carMin <= maxCar) && (!maxWalk || d.walkMin <= maxWalk));
+  const by = { dist: (a, b) => dist(a) - dist(b), priceAsc: (a, b) => a.price - b.price,
+    priceDesc: (a, b) => b.price - a.price, pyDesc: (a, b) => b.pyeong - a.pyeong,
+    date: (a, b) => b.date.localeCompare(a.date) };
+  list.sort(by[v("sort")]);
+  $("count").textContent = `${list.length}건`;
+  drawMap(list);
+  $("rows").innerHTML = list.map(d => {
+    const q = encodeURIComponent(`${d.name} 파주`);
+    return `<tr>
+      <td><b></b></td>
+      <td><span class="tag t-${d.deal}">${d.deal}</span></td>
+      <td class="price">${priceText(d)}</td>
+      <td class="n">${d.pyeong}평 <span class="est">(${Math.round(d.area)}㎡)</span></td>
+      <td class="st"></td>
+      <td class="n ${dist(d) <= 1500 ? "near" : ""}">${(dist(d) / 1000).toFixed(1)}km</td>
+      <td class="n">${d.carMin}분</td><td class="n">${d.walkMin}분</td>
+      <td>${d.date}</td>
+      <td><a target="_blank" rel="noopener" href="https://map.kakao.com/?q=${q}">카카오맵</a><a target="_blank" rel="noopener" href="https://new.land.naver.com/search?sk=${q}">네이버부동산</a><a target="_blank" rel="noopener" href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent(d.name + " 파주 내부")}">구글 사진</a></td></tr>`;
+  }).join("");
+  // 단지명·역 이름은 textContent로 넣어 HTML 주입 방지
+  [...$("rows").children].forEach((tr, i) => {
+    tr.querySelector("b").textContent = `${list[i].name} (${list[i].dong}) ${list[i].floor}층`;
+    tr.querySelector(".st").textContent = `${list[i].station} ${list[i].stationM}m`;
+  });
+}
+
+kakao.maps.load(() => { initMap(); Promise.all([fetch("data.json").then(r => r.json()), fetch("trend.json").then(r => r.json()).catch(() => ({}))]).then(([j, t]) => {
+  trend = t;
+  all = j.items;
+  $("sub").textContent = `국토교통부 실거래가 기준(최근 거래 가격, 현재 호가 아님) · 기준: ${j.station} · 갱신 ${j.updated.slice(0, 10)}`;
+  document.querySelectorAll(".filters input, .filters select").forEach(e => e.oninput = apply);
+  apply();
+}).catch(() => $("sub").textContent = "data.json을 불러오지 못했습니다. 로컬 서버(python3 -m http.server)로 열어 주세요.");
+});
 </script>
 </body>
 </html>
