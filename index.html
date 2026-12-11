@@ -92,7 +92,10 @@
   <button id="ft" type="button">필터 열기 ▾</button>
   <div class="filters" id="filters">
     <label>거래<select id="deal"><option>매매</option><option>전세</option><option>월세</option><option value="">전체</option></select></label>
-    <label>가격 최대(억)<input id="maxPrice" type="number" step="0.5" min="0" placeholder="예: 5"></label>
+    <label data-d="매매">매매 상한(억)<input id="maxSale" type="number" step="0.5" min="0" placeholder="예: 6"></label>
+    <label data-d="전세">전세 상한(억)<input id="maxJeonse" type="number" step="0.5" min="0" placeholder="예: 4"></label>
+    <label data-d="월세">월세 상한(만원/월)<input id="maxRent" type="number" min="0" placeholder="예: 100"></label>
+    <label data-d="월세">월세 보증금 상한(만원)<input id="maxDeposit" type="number" min="0" placeholder="예: 5000"></label>
     <label>평수 최소<input id="minPy" type="number" min="0" placeholder="예: 20"></label>
     <label>평수 최대<input id="maxPy" type="number" min="0" placeholder="예: 40"></label>
     <label>운정중앙역까지 차량(분) 이내<input id="maxCar" type="number" min="0" placeholder="예: 10"></label>
@@ -156,7 +159,8 @@ function trendBox(key) {
   return box;
 }
 
-const pinText = d => d.deal === "월세" ? `${d.price}/${d.rent}` : (d.price / 10000).toFixed(1) + "억";
+const eok = m => m >= 10000 ? (m / 10000).toFixed(1) + "억" : m.toLocaleString();
+const pinText = d => d.deal === "월세" ? `${eok(d.price)}/${d.rent}` : eok(d.price);
 
 // 같은 단지(좌표)의 거래를 한 핀으로 묶고, 핀에는 필터된 거래 중 최저가를 표시
 function drawMap(list) {
@@ -198,11 +202,16 @@ function drawMap(list) {
 function apply() {
   const v = id => $(id).value;
   const deal = v("deal");
-  const maxP = v("maxPrice") && v("maxPrice") * 10000, minPy = v("minPy"), maxPy = v("maxPy");
+  // 상한은 해당 거래 종류에만 적용하고, 거래 선택에 맞는 입력칸만 보여 줌
+  document.querySelectorAll("label[data-d]").forEach(l => l.style.display = !deal || l.dataset.d === deal ? "" : "none");
+  const sale = v("maxSale") * 10000, jeonse = v("maxJeonse") * 10000, rent = +v("maxRent"), deposit = +v("maxDeposit");
+  const priceOk = d => d.deal === "매매" ? (!sale || d.price <= sale) : d.deal === "전세" ? (!jeonse || d.price <= jeonse)
+    : (!rent || d.rent <= rent) && (!deposit || d.price <= deposit);
+  const minPy = v("minPy"), maxPy = v("maxPy");
   const maxCar = v("maxCar"), maxWalk = v("maxWalk");
   const list = all.filter(d =>
     (!deal || d.deal === deal) &&
-    (!maxP || d.price <= maxP) && (!minPy || d.pyeong >= minPy) && (!maxPy || d.pyeong <= maxPy) &&
+    priceOk(d) && (!minPy || d.pyeong >= minPy) && (!maxPy || d.pyeong <= maxPy) &&
     (!maxCar || d.carMin <= maxCar) && (!maxWalk || d.walkMin <= maxWalk));
   const by = { dist: (a, b) => dist(a) - dist(b), priceAsc: (a, b) => a.price - b.price,
     priceDesc: (a, b) => b.price - a.price, pyDesc: (a, b) => b.pyeong - a.pyeong,
