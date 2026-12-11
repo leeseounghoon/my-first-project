@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>할 일 목록</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 420px; margin: 3rem auto; padding: 0 1rem; }
+  form { display: flex; gap: .5rem; }
+  input[type=text] { flex: 1; padding: .5rem; }
+  li { display: flex; align-items: center; gap: .5rem; padding: .4rem 0; }
+  li.done span { text-decoration: line-through; color: #888; }
+  li span { flex: 1; }
+  ul { list-style: none; padding: 0; }
+</style>
+</head>
+<body>
+<h1>할 일 목록</h1>
+<form id="f"><input id="t" type="text" placeholder="할 일 입력" required aria-label="할 일"><button>추가</button></form>
+<ul id="l"></ul>
+<script>
+  // shortcut: localStorage only (per-browser), upgrade to a backend if sync across devices is needed
+  let todos = JSON.parse(localStorage.getItem("todos") || "[]");
+  const l = document.getElementById("l");
+  const save = () => { localStorage.setItem("todos", JSON.stringify(todos)); render(); };
+  function render() {
+    l.innerHTML = "";
+    todos.forEach((x, i) => {
+      const li = document.createElement("li");
+      li.className = x.done ? "done" : "";
+      const cb = Object.assign(document.createElement("input"), { type: "checkbox", checked: x.done });
+      cb.onchange = () => { x.done = cb.checked; save(); };
+      const s = document.createElement("span"); s.textContent = x.text; // textContent: no XSS
+      const b = document.createElement("button"); b.textContent = "삭제";
+      b.onclick = () => { todos.splice(i, 1); save(); };
+      li.append(cb, s, b); l.append(li);
+    });
+  }
+  document.getElementById("f").onsubmit = e => {
+    e.preventDefault();
+    const t = document.getElementById("t");
+    todos.push({ text: t.value.trim(), done: false }); t.value = ""; save();
+  };
+  render();
+</script>
+</body>
+</html>
