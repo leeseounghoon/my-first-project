@@ -41,9 +41,11 @@
   .cluster { width: 40px; height: 40px; border-radius: 50%; background: var(--gold); color: #fff; font-weight: 800; font-size: 13px; display: flex; align-items: center; justify-content: center; border: 3px solid #fff; box-shadow: 0 2px 8px #1c274066; cursor: pointer; }
   .pin.st { background: var(--gold); font-size: 12px; padding: 3px 10px; }
   .pin.st::after { border-top-color: var(--gold); }
-  .pop { background: #fff; padding: 1rem 1.1rem; border-radius: 14px; box-shadow: 0 8px 28px #1c274040; width: 300px; max-height: 480px; overflow-y: auto; white-space: normal; border-top: 3px solid var(--gold); color: var(--ink); }
+  #mapbox { position: relative; }
+  .pop { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 30; display: flex; flex-direction: column; width: min(340px, calc(100% - 20px)); max-height: 66%; background: #fff; border-radius: 14px; box-shadow: 0 8px 28px #1c274040; border-top: 3px solid var(--gold); color: var(--ink); }
+  .pop .pb { overflow-y: auto; overscroll-behavior: contain; min-height: 0; padding: 1rem 2.6rem 1rem 1.1rem; }
   .pop b { font-size: 1rem; color: var(--navy); }
-  .pop .x { float: right; cursor: pointer; border: 0; background: none; font-size: 1.2rem; color: var(--mute); line-height: 1; }
+  .pop .x { position: absolute; top: 2px; right: 2px; width: 40px; height: 40px; cursor: pointer; border: 0; background: none; font-size: 1.6rem; color: var(--mute); line-height: 1; }
   .pop div { margin-top: .4rem; font-size: .82rem; line-height: 1.45; }
   .pop .way b { color: var(--navy); }
   .pop .tr { margin-top: .6rem; padding-top: .55rem; border-top: 1px solid #f0f1f5; }
@@ -65,7 +67,6 @@
     .filters input, .filters select { width: 100%; }
     .filters label:nth-child(6), .filters label:nth-child(7) { font-size: .68rem; }
     #map { height: 62vh; min-height: 380px; }
-    .pop { width: min(300px, 80vw); max-height: calc(62vh - 120px); }
     thead { display: none; }
     .wrap { overflow: visible; background: none; border: 0; box-shadow: none; }
     table, tbody { display: block; }
@@ -105,7 +106,7 @@
       <option value="dist">거리 가까운 순</option><option value="priceAsc">가격 낮은 순</option>
       <option value="priceDesc">가격 높은 순</option><option value="pyDesc">평수 큰 순</option><option value="date">최근 거래 순</option></select></label>
   </div>
-  <div id="map"></div>
+  <div id="mapbox"><div id="map"></div></div>
   <div class="count" id="count"></div>
   <div class="wrap"><table>
     <thead><tr><th>단지</th><th>거래</th><th>가격</th><th class="n">평수</th><th>가까운 역</th>
@@ -122,13 +123,13 @@ const dist = d => d.roadM ?? d.straightM;
 let all = [];
 
 const STATION_POS = [37.716126583531, 126.72814460393];
-let map, popup, overlays = [], fitted = false;
+let map, overlays = [], fitted = false;
 const overlay = (lat, lng, el, z, y = 1) => new kakao.maps.CustomOverlay({ position: new kakao.maps.LatLng(lat, lng), content: el, xAnchor: .5, yAnchor: y, zIndex: z, clickable: true });
 function initMap() {
   map = new kakao.maps.Map($("map"), { center: new kakao.maps.LatLng(...STATION_POS), level: 6 });
   const st = document.createElement("div"); st.className = "pin st"; st.textContent = "운정중앙역";
   overlay(...STATION_POS, st, 10).setMap(map);
-  popup = new kakao.maps.CustomOverlay({ xAnchor: .5, yAnchor: 1.12, zIndex: 20, clickable: true });
+  kakao.maps.event.addListener(map, "click", closePop);
   kakao.maps.event.addListener(map, "zoom_changed", render);
 }
 
@@ -167,8 +168,11 @@ const pinText = d => d.deal === "월세" ? `${d.price.toLocaleString()}/${d.rent
 let places = [];
 const cellPx = () => $("deal").value === "월세" ? 84 : 56; // 이 픽셀 안에 든 단지는 한 묶음(월세는 핀 글자가 길어 더 넓게)
 
+const closePop = () => document.querySelector(".pop")?.remove();
+document.addEventListener("keydown", e => e.key === "Escape" && closePop());
 function openPlace(p) {
-  const { ds, f } = p, box = document.createElement("div"); box.className = "pop";
+  closePop();
+  const { ds, f } = p, pop = document.createElement("div"), box = document.createElement("section"); pop.className = "pop"; box.className = "pb";
   const add = (text, bold) => { const e = document.createElement(bold ? "b" : "div"); e.textContent = text; box.append(e); };
   add(`${f.name} (${f.dong})`, true);
   add(`가까운 역  ${f.station} · ${f.stationM}m`);
@@ -185,12 +189,11 @@ function openPlace(p) {
   const q = encodeURIComponent(`${f.name} 파주`), links = document.createElement("div");
   links.innerHTML = `<a target="_blank" rel="noopener" href="https://map.kakao.com/?q=${q}">카카오맵</a><a target="_blank" rel="noopener" href="https://new.land.naver.com/search?sk=${q}">네이버부동산</a><a target="_blank" rel="noopener" href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent(f.name + " 파주 내부")}">구글 사진</a>`;
   box.append(links);
-  const x = document.createElement("button"); x.className = "x"; x.textContent = "×"; x.onclick = () => popup.setMap(null);
-  box.prepend(x);
-  const pos = new kakao.maps.LatLng(f.lat, f.lng);
-  popup.setContent(box); popup.setPosition(pos); popup.setMap(map); map.setCenter(pos);
+  const x = document.createElement("button"); x.className = "x"; x.textContent = "×"; x.setAttribute("aria-label", "닫기"); x.onclick = closePop;
+  pop.append(box, x); $("mapbox").append(pop);
+  map.setCenter(new kakao.maps.LatLng(f.lat, f.lng)); // 핀을 지도 위쪽에 두고 아래는 시트가 차지
   const pr = map.getProjection(), c = pr.containerPointFromCoords(map.getCenter());
-  map.setCenter(pr.coordsFromContainerPoint(new kakao.maps.Point(c.x, c.y - Math.round($("map").clientHeight * .38))));
+  map.setCenter(pr.coordsFromContainerPoint(new kakao.maps.Point(c.x, c.y + Math.round($("map").clientHeight * .33))));
 }
 
 // 현재 줌에서 가까운 단지를 한 묶음("N곳")으로 보여 주고, 묶음을 누르면 그 영역으로 확대
@@ -213,7 +216,7 @@ function render() {
       const lat = ps.reduce((a, p) => a + p.f.lat, 0) / ps.length, lng = ps.reduce((a, p) => a + p.f.lng, 0) / ps.length;
       const el = document.createElement("div"); el.className = "cluster"; el.textContent = ps.length;
       el.title = `${ps.length}개 단지 · 최저 ${pinText(ps.reduce((a, p) => p.best.price < a.best.price ? p : a).best)}`;
-      el.onclick = () => { const bd = new kakao.maps.LatLngBounds(); ps.forEach(p => bd.extend(new kakao.maps.LatLng(p.f.lat, p.f.lng))); popup.setMap(null); map.setBounds(bd, 70, 70, 70, 70); };
+      el.onclick = () => { const bd = new kakao.maps.LatLngBounds(); ps.forEach(p => bd.extend(new kakao.maps.LatLng(p.f.lat, p.f.lng))); closePop(); map.setBounds(bd, 70, 70, 70, 70); };
       o = overlay(lat, lng, el, 2, .5);
     }
     o.setMap(map); overlays.push(o);
@@ -222,7 +225,7 @@ function render() {
 
 // 같은 단지(좌표)의 거래를 한 곳으로 묶고, 핀에는 필터된 거래 중 최저가를 표시
 function drawMap(list) {
-  popup.setMap(null);
+  closePop();
   const groups = new Map();
   list.forEach(d => { const k = d.lat + "," + d.lng; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(d); });
   places = [...groups.values()].map(ds => ({ ds, f: ds[0], best: ds.reduce((a, b) => b.price < a.price ? b : a) }));
